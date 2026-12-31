@@ -2,7 +2,7 @@
 
 import { inspect } from 'node:util'
 
-/** @import { TokenType } from './token-type.js' */
+/** @import { TokenType } from '#core/token-type' */
 
 /**
  * @typedef {string | number | null} TokenLiteral

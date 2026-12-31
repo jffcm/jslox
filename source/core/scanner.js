@@ -1,9 +1,9 @@
 // @ts-check 
 
-import { TokenType } from './token-type.js'
-import { Token } from './token.js'
+import { TokenType } from '#core/token-type'
+import { Token } from '#core/token'
 
-/** @import { TokenLiteral } from './token.js' */
+/** @import { TokenLiteral } from '#core/token' */
 
 export class Scanner {
     /** @type {ReadonlyMap<string, TokenType>} */

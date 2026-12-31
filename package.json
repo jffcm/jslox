@@ -14,6 +14,9 @@
   "author": "",
   "license": "ISC",
   "type": "module",
+  "imports": {
+    "#core/*": "./source/core/*.js"
+  },
   "bugs": {
     "url": "https://github.com/jffcm/jslox/issues"
   },
