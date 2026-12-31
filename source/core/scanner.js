@@ -1,126 +1,9 @@
 // @ts-check 
 
-import { inspect, styleText } from 'node:util'
+import { TokenType } from './token-type.js'
+import { Token } from './token.js'
 
-const TokenType = Object.freeze({
-    // Single-character tokens.
-    LEFT_PAREN: 'LEFT_PAREN',
-    RIGHT_PAREN: 'RIGHT_PAREN',
-    LEFT_BRACE: 'LEFT_BRACE',
-    RIGHT_BRACE: 'RIGHT_BRACE',
-    COMMA: 'COMMA',
-    DOT: 'DOT',
-    MINUS: 'MINUS',
-    PLUS: 'PLUS',
-    SEMICOLON: 'SEMICOLON',
-    SLASH: 'SLASH',
-    STAR: 'STAR',
-
-    // One or two character tokens.
-    BANG: 'BANG',
-    BANG_EQUAL: 'BANG_EQUAL',
-    EQUAL: 'EQUAL',
-    EQUAL_EQUAL: 'EQUAL_EQUAL',
-    GREATER: 'GREATER',
-    GREATER_EQUAL: 'GREATER_EQUAL',
-    LESS: 'LESS',
-    LESS_EQUAL: 'LESS_EQUAL',
-
-    // Literals.
-    IDENTIFIER: 'IDENTIFIER',
-    STRING: 'STRING',
-    NUMBER: 'NUMBER',
-
-    // Keywords.
-    AND: 'AND',
-    CLASS: 'CLASS',
-    ELSE: 'ELSE',
-    FALSE: 'FALSE',
-    FUN: 'FUN',
-    FOR: 'FOR',
-    IF: 'IF',
-    NIL: 'NIL',
-    OR: 'OR',
-    PRINT: 'PRINT',
-    RETURN: 'RETURN', 
-    SUPER: 'SUPER',
-    THIS: 'THIS',
-    TRUE: 'TRUE',
-    VAR: 'VAR',
-    WHILE: 'WHILE',
-
-    EOF: 'EOF',
-})
-
-/**
- * @typedef {(typeof TokenType)[keyof typeof TokenType]} TokenType
- */
-
-
-/**
- * @typedef {string | number | null} TokenLiteral
- */
-
-/**
- * @typedef {Object} TokenOptions
- * @property {TokenType} type 
- * @property {string} lexeme 
- * @property {TokenLiteral} literal 
- * @property {number} line 
- */
-
-class Token {
-    /**@type {TokenType}*/
-    #type
-    
-    /**@type {string} */
-    #lexeme
-
-    /**@type {TokenLiteral} */
-    #literal
-
-    /**@type {number} */
-    #line
-
-    /**
-     * @param {TokenOptions} options
-     */
-    constructor({ type, lexeme, literal, line }) {
-        this.#type = type
-        this.#lexeme = lexeme
-        this.#literal = literal
-        this.#line = line
-    }
-
-    get type() {
-        return this.#type
-    }
-
-    get lexeme() {
-        return this.#lexeme
-    }
-
-    get literal() {
-        return this.#literal
-    }
-
-    get line() {
-        return this.#line
-    }
-
-    [inspect.custom]() {
-        return {
-            type: this.#type, 
-            lexeme: this.#lexeme,
-            literal: this.#literal,
-            line: this.#line      
-        }
-    }
-
-    get [Symbol.toStringTag]() {
-        return 'Token'
-    }
-}
+/** @import { TokenLiteral } from './token.js' */
 
 export class Scanner {
     /** @type {ReadonlyMap<string, TokenType>} */
@@ -137,15 +20,35 @@ export class Scanner {
         ['*', TokenType.STAR],
     ])
 
+    /** @type {ReadonlyMap<string, TokenType>} */
+    static #KEYWORDS = new Map([
+        ['and', TokenType.AND],
+        ['class', TokenType.CLASS],
+        ['else', TokenType.ELSE],
+        ['false', TokenType.FALSE],
+        ['for', TokenType.FOR],
+        ['fun', TokenType.FUN],
+        ['if', TokenType.IF],
+        ['nil', TokenType.NIL],
+        ['or', TokenType.OR],
+        ['print', TokenType.PRINT],
+        ['return', TokenType.RETURN],
+        ['super', TokenType.SUPER],
+        ['this', TokenType.THIS],
+        ['true', TokenType.TRUE],
+        ['var', TokenType.VAR],
+        ['while', TokenType.WHILE],
+    ])
+
     /**@type {string} */
-    #source 
+    #source
 
     /**@type {number} */
     #start = 0
 
     /**@type {number} */
     #current = 0
-    
+
     /**@type {number} */
     #line = 1
 
@@ -172,7 +75,7 @@ export class Scanner {
             this.#start = this.#current
 
             const token = this.#scanNext()
-            if (null != token) {
+            if (null !== token) {
                 yield token
             }
         }
@@ -194,43 +97,47 @@ export class Scanner {
         }
 
         switch (character) {
-            case '!': 
+            case '!':
                 return this.#createToken(this.#match('=') ? TokenType.BANG_EQUAL : TokenType.BANG)
-            case '=': 
-                return this.#createToken(this.#match('=') ? TokenType.EQUAL_EQUAL : TokenType.EQUAL)    
-            case '>': 
-                return this.#createToken(this.#match('=') ? TokenType.GREATER_EQUAL : TokenType.GREATER)     
-            case '<': 
-                return this.#createToken(this.#match('=') ? TokenType.LESS_EQUAL : TokenType.LESS)  
+            case '=':
+                return this.#createToken(this.#match('=') ? TokenType.EQUAL_EQUAL : TokenType.EQUAL)
+            case '>':
+                return this.#createToken(this.#match('=') ? TokenType.GREATER_EQUAL : TokenType.GREATER)
+            case '<':
+                return this.#createToken(this.#match('=') ? TokenType.LESS_EQUAL : TokenType.LESS)
             case '/':
                 if (this.#match('/')) {
                     this.#skipUntil('\n')
                     return null
-                } 
+                }
 
                 return this.#createToken(TokenType.SLASH)
             case '\n':
                 ++this.#line
-                // falls through
+            // falls through
             case ' ':
             case '\r':
             case '\t':
-                return null;    
-            default: 
+                return null;
+            case '"':
+                return this.#scanString()
+            default:
+                if (Scanner.#isDigit(character)) {
+                    return this.#scanNumber()
+                } else if (Scanner.#isAlpha(character)) {
+                    return this.#scanIdentifier()
+                }
+
                 return null
         }
     }
 
     /**
-     * 
+     * @param {number} [offset=0]
      * @returns {string}
      */
-    #peek() {
-        if (!this.#canAdvance()) {
-            return '\0'
-        }
-
-        return this.#source[this.#current]
+    #peek(offset = 0) {
+        return this.#source[this.#current + offset] ?? '\0'
     }
 
     /**
@@ -244,7 +151,7 @@ export class Scanner {
      * @returns {string}
      */
     #advance() {
-        return this.#source[this.#current++] 
+        return this.#source[this.#current++]
     }
 
     /**
@@ -261,13 +168,13 @@ export class Scanner {
         }
 
         ++this.#current
-        
+
         return true
     }
 
     /**
      * @param {TokenType} type 
-     * @param {TokenLiteral} literal
+     * @param {TokenLiteral} [literal=null]
      * @returns {Token}
      */
     #createToken(type, literal = null) {
@@ -284,4 +191,98 @@ export class Scanner {
             void this.#advance()
         }
     }
+
+    /**
+     * @returns {Token | null}
+     */
+    #scanString() {
+        while (this.#canAdvance() && this.#peek() !== '"') {
+            if (this.#peek() === '\n') {
+                ++this.#line
+            }
+
+            void this.#advance()
+        }
+
+        if (!this.#canAdvance()) {
+            return null
+        }
+
+        // The closing ".
+        void this.#advance()
+
+        const literal = this.#source.slice(
+            this.#start + 1,
+            this.#current - 1
+        )
+
+        return this.#createToken(TokenType.STRING, literal)
+    }
+
+    /**
+     * @returns {Token}
+     */
+    #scanNumber() {
+        while (Scanner.#isDigit(this.#peek())) {
+            this.#advance()
+        }
+
+        if ('.' === this.#peek() && Scanner.#isDigit(this.#peek(1))) {
+            this.#advance()
+
+            while (Scanner.#isDigit(this.#peek())) {
+                this.#advance()
+            }
+        }
+
+        const literal = this.#source.slice(this.#start, this.#current)
+
+        return this.#createToken(TokenType.NUMBER, Number.parseFloat(literal))
+    }
+
+
+    /**
+     * @returns {Token}
+     */
+    #scanIdentifier() {
+        while (Scanner.#isAlphaNumeric(this.#peek())) {
+            this.#advance()
+        }
+
+        const lexeme = this.#source.slice(this.#start, this.#current)
+        const type = Scanner.#KEYWORDS.get(lexeme) ?? TokenType.IDENTIFIER
+
+        return this.#createToken(type)
+    }
+
+    /**
+     * 
+     * @param {string} character
+     * @returns {boolean} 
+     */
+    static #isAlpha(character) {
+        return (character >= 'a' && character <= 'z')
+            || (character >= 'A' && character <= 'Z')
+            || character === '_'
+    }
+
+    /**
+     * 
+     * @param {string} character
+     * @returns {boolean} 
+     */
+    static #isDigit(character) {
+        return character >= '0' && character <= '9'
+    }
+
+    /**
+     * 
+     * @param {string} character
+     * @returns {boolean} 
+     */
+    static #isAlphaNumeric(character) {
+        return Scanner.#isAlpha(character) || Scanner.#isDigit(character)
+    }
 }
+
+
