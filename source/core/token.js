@@ -17,55 +17,31 @@ import { inspect } from 'node:util'
  */
 
 export class Token {
-    /**@type {TokenType}*/
-    #type
-    
-    /**@type {string} */
-    #lexeme
-
-    /**@type {TokenLiteral} */
-    #literal
-
-    /**@type {number} */
-    #line
-
     /**
      * @param {TokenOptions} options
      */
-    constructor({ type, lexeme, literal, line }) {
-        this.#type = type
-        this.#lexeme = lexeme
-        this.#literal = literal
-        this.#line = line
-    }
+    constructor({ type, lexeme, literal = null, line }) {
+        /** @readonly */
+        this.type = type
 
-    get type() {
-        return this.#type
-    }
+        /** @readonly */
+        this.lexeme = lexeme
 
-    get lexeme() {
-        return this.#lexeme
-    }
+        /** @readonly */
+        this.literal = literal
 
-    get literal() {
-        return this.#literal
-    }
+        /** @readonly */
+        this.line = line
 
-    get line() {
-        return this.#line
+        Object.freeze(this)
+    }
+    
+    get [Symbol.toStringTag]() {
+        return 'Token'
     }
 
     [inspect.custom]() {
-        return {
-            type: this.#type, 
-            lexeme: this.#lexeme,
-            literal: this.#literal,
-            line: this.#line      
-        }
-    }
-
-    get [Symbol.toStringTag]() {
-        return 'Token'
+        return `Token(${this.type}, ${inspect(this.lexeme)}, ${inspect(this.literal)}, line=${this.line})`
     }
 }
 
